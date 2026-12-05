@@ -2,17 +2,19 @@ name: "Alexa Skill CI (Unit Tests)"
 
 on:
   push:
-    branches: [main, develop, feat/ci-cd, feat/lambda-alexa]
+    branches: [main, develop, feat/ci-cd, feat/lambda-alexa, feature/resumo-diario]
     paths:
       - "src/**"
+      - "resumo-diario/**"
       - "test/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/alexa-*.yml"
   pull_request:
-    branches: [main, develop, feat/ci-cd, feat/lambda-alexa]
+    branches: [main, develop, feat/ci-cd, feat/lambda-alexa, feature/resumo-diario]
     paths:
       - "src/**"
+      - "resumo-diario/**"
       - "test/**"
       - "package.json"
       - "package-lock.json"
@@ -20,7 +22,7 @@ on:
 
 jobs:
   test:
-    name: "Executar Testes Unitarios da Skill Alexa"
+    name: "Executar Testes Unitarios das Lambdas Alexa e Resumo Diario"
     runs-on: ubuntu-latest
     steps:
       - name: Checkout do Repositorio

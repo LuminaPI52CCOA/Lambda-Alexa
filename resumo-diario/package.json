@@ -1,0 +1,15 @@
+{
+  "name": "lumina-resumo-diario-lambda",
+  "version": "1.0.0",
+  "description": "AWS Lambda stateless de sumarização em voz natural (Google Gemini API) para a Skill Alexa da Lumina Odontológica",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test ../test/resumoDiario.test.js",
+    "build:zip": "mkdir -p ../dist && (cd src && zip -rq ../../dist/resumo_diario.zip .)"
+  },
+  "author": "Lumina Odontológica Team",
+  "license": "ISC"
+}
