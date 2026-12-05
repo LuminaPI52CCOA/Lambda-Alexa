@@ -60,6 +60,7 @@ describe('Testes da AWS Lambda Lumina Alexa', () => {
     const intentNames = json.interactionModel.languageModel.intents.map(i => i.name);
     assert.ok(intentNames.includes('ProximaConsultaIntent'));
     assert.ok(intentNames.includes('ConsultasHojeIntent'));
+    assert.ok(intentNames.includes('ConsultasAmanhaIntent'));
     assert.ok(intentNames.includes('AlertaAnamneseIntent'));
     assert.ok(intentNames.includes('VincularDispositivoIntent'));
     assert.ok(intentNames.includes('AMAZON.HelpIntent'));
@@ -71,6 +72,7 @@ describe('Testes da AWS Lambda Lumina Alexa', () => {
     assert.strictEqual(typeof luminaApiClient.vincularPin, 'function');
     assert.strictEqual(typeof luminaApiClient.getProximaConsulta, 'function');
     assert.strictEqual(typeof luminaApiClient.getConsultasHoje, 'function');
+    assert.strictEqual(typeof luminaApiClient.getConsultasAmanha, 'function');
     assert.strictEqual(typeof luminaApiClient.getAlertaAnamnese, 'function');
   });
 
@@ -116,8 +118,8 @@ describe('Testes da AWS Lambda Lumina Alexa', () => {
     assert.strictEqual(ProximaConsultaHandler.canHandle(input), true);
   });
 
-  test('ConsultasHojeHandler canHandle deve validar ConsultasHojeIntent', () => {
-    const input = {
+  test('ConsultasHojeHandler canHandle deve validar ConsultasHojeIntent e ConsultasAmanhaIntent', () => {
+    const inputHoje = {
       requestEnvelope: {
         request: {
           type: 'IntentRequest',
@@ -125,8 +127,17 @@ describe('Testes da AWS Lambda Lumina Alexa', () => {
         }
       }
     };
+    const inputAmanha = {
+      requestEnvelope: {
+        request: {
+          type: 'IntentRequest',
+          intent: { name: 'ConsultasAmanhaIntent' }
+        }
+      }
+    };
 
-    assert.strictEqual(ConsultasHojeHandler.canHandle(input), true);
+    assert.strictEqual(ConsultasHojeHandler.canHandle(inputHoje), true);
+    assert.strictEqual(ConsultasHojeHandler.canHandle(inputAmanha), true);
   });
 
   test('AlertaAnamneseHandler canHandle deve validar AlertaAnamneseIntent', () => {
@@ -378,5 +389,83 @@ describe('Testes da AWS Lambda Lumina Alexa', () => {
       }),
       { name: 'AbortError' }
     );
+  });
+
+  test('ConsultasHojeHandler deve atender ConsultasAmanhaIntent chamando /consultas/amanha sem reprompt de próximo paciente', async () => {
+    const originalGetConsultasAmanha = luminaApiClient.getConsultasAmanha;
+    const originalGerarResumo = resumoDiarioClient.gerarResumo;
+    let payloadEnviado = null;
+
+    try {
+      luminaApiClient.getConsultasAmanha = async () => ({
+        totalConsultas: 5,
+        tipoDia: 'AMANHA',
+        mensagemVoz: 'Doutor Carlos, para amanhã você tem 5 consultas agendadas, começando às 09 horas e 00 minutos com Maria.',
+        dentistaPrimeiroNome: 'Carlos',
+        periodoDia: 'NOITE',
+        resumoNumerico: { total: 5, concluidas: 0, restantes: 5, confirmadas: 4, pendentesConfirmacao: 1, canceladas: 0 },
+        proximaConsulta: {
+          horarioInicio: '09:00',
+          horarioFim: '10:00',
+          primeiroNomePaciente: 'Maria',
+          status: 'CONFIRMADA',
+          especialidade: 'Endodontia',
+          alertasCriticos: []
+        },
+        consultasRestantes: []
+      });
+
+      resumoDiarioClient.gerarResumo = async (args) => {
+        payloadEnviado = args;
+        return {
+          ok: true,
+          textoVoz: 'Boa noite, Doutor Carlos! Para amanhã você tem 5 consultas planejadas, começando às 9 horas com Maria.',
+          modeloUtilizado: 'gemini-2.5-flash',
+          latenciaMs: 850
+        };
+      };
+
+      const response = await ConsultasHojeHandler.handle(createMockHandlerInput('ConsultasAmanhaIntent'));
+
+      assert.strictEqual(payloadEnviado.agenda.tipoDia, 'AMANHA');
+      assert.strictEqual(
+        response.spoken,
+        'Boa noite, Doutor Carlos! Para amanhã você tem 5 consultas planejadas, começando às 9 horas com Maria.'
+      );
+      assert.strictEqual(response.reprompted, null);
+    } finally {
+      luminaApiClient.getConsultasAmanha = originalGetConsultasAmanha;
+      resumoDiarioClient.gerarResumo = originalGerarResumo;
+    }
+  });
+
+  test('ConsultasHojeHandler deve acionar fallback determinístico em ConsultasAmanhaIntent quando IA falhar', async () => {
+    const originalGetConsultasAmanha = luminaApiClient.getConsultasAmanha;
+    const originalGerarResumo = resumoDiarioClient.gerarResumo;
+
+    try {
+      luminaApiClient.getConsultasAmanha = async () => ({
+        totalConsultas: 2,
+        tipoDia: 'AMANHA',
+        mensagemVoz: 'Doutor Carlos, para amanhã você tem 2 consultas agendadas, começando às 09 horas e 00 minutos com Maria.',
+        proximaConsulta: { primeiroNomePaciente: 'Maria' },
+        resumoNumerico: { total: 2, concluidas: 0, restantes: 2, confirmadas: 2, pendentesConfirmacao: 0, canceladas: 0 }
+      });
+
+      resumoDiarioClient.gerarResumo = async () => {
+        throw new Error('Lambda timeout');
+      };
+
+      const response = await ConsultasHojeHandler.handle(createMockHandlerInput('ConsultasAmanhaIntent'));
+
+      assert.strictEqual(
+        response.spoken,
+        'Doutor Carlos, para amanhã você tem 2 consultas agendadas, começando às 09 horas e 00 minutos com Maria.'
+      );
+      assert.strictEqual(response.reprompted, null);
+    } finally {
+      luminaApiClient.getConsultasAmanha = originalGetConsultasAmanha;
+      resumoDiarioClient.gerarResumo = originalGerarResumo;
+    }
   });
 });

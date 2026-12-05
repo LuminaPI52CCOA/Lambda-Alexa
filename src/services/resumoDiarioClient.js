@@ -15,6 +15,7 @@ function buildResumoPayload({ requestId, agenda }) {
     requestId: requestId || null,
     agenda: {
       dentistaPrimeiroNome: agenda?.dentistaPrimeiroNome ?? null,
+      tipoDia: agenda?.tipoDia ?? 'HOJE',
       dataReferencia: agenda?.dataReferencia ?? null,
       horaAtual: agenda?.horaAtual ?? null,
       periodoDia: agenda?.periodoDia ?? null,

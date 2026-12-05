@@ -110,8 +110,66 @@ describe('Lambda Resumo Diário - promptBuilder', () => {
     });
 
     assert.strictEqual(sanitizada.periodoDia, 'NOITE');
+    assert.strictEqual(sanitizada.tipoDia, 'HOJE');
     assert.strictEqual(sanitizada.resumoNumerico.restantes, 0);
     assert.ok(!sanitizada.dentistaPrimeiroNome.includes('</dados_agenda_json>'));
+  });
+
+  test('Deve gerar prompt para cenário de amanhã com agenda livre (tipoDia == AMANHA, total == 0)', () => {
+    const { systemInstruction, userPrompt, agendaSanitizada } = buildPrompt({
+      dentistaPrimeiroNome: 'Carlos',
+      tipoDia: 'AMANHA',
+      dataReferencia: '2026-12-06',
+      horaAtual: '19:30',
+      periodoDia: 'NOITE',
+      resumoNumerico: { total: 0, concluidas: 0, restantes: 0, confirmadas: 0, pendentesConfirmacao: 0, canceladas: 0 },
+      proximaConsulta: null,
+      consultasRestantes: [],
+      maiorJanelaLivre: null
+    });
+
+    assert.ok(systemInstruction.includes('tipoDia == "AMANHA"'));
+    assert.strictEqual(agendaSanitizada.tipoDia, 'AMANHA');
+    assert.strictEqual(agendaSanitizada.resumoNumerico.total, 0);
+    assert.ok(userPrompt.includes('"tipoDia":"AMANHA"'));
+  });
+
+  test('Deve gerar prompt para cenário de amanhã planejado (tipoDia == AMANHA, total > 0)', () => {
+    const { userPrompt, agendaSanitizada } = buildPrompt({
+      dentistaPrimeiroNome: 'Paula',
+      tipoDia: 'AMANHA',
+      dataReferencia: '2026-12-06',
+      horaAtual: '18:00',
+      periodoDia: 'NOITE',
+      primeiroHorario: '09:00:00',
+      ultimoHorario: '17:00:00',
+      resumoNumerico: { total: 6, concluidas: 0, restantes: 6, confirmadas: 4, pendentesConfirmacao: 2, canceladas: 0 },
+      proximaConsulta: {
+        horarioInicio: '09:00',
+        horarioFim: '10:00',
+        primeiroNomePaciente: 'Maria',
+        status: 'CONFIRMADA',
+        especialidade: 'Endodontia',
+        alertasCriticos: ['alergia a medicamentos']
+      },
+      consultasRestantes: [
+        {
+          horarioInicio: '09:00',
+          horarioFim: '10:00',
+          primeiroNomePaciente: 'Maria',
+          status: 'CONFIRMADA',
+          especialidade: 'Endodontia',
+          alertasCriticos: ['alergia a medicamentos']
+        }
+      ],
+      maiorJanelaLivre: { inicio: '10:00', fim: '11:30', duracaoMinutos: 90 }
+    });
+
+    assert.strictEqual(agendaSanitizada.tipoDia, 'AMANHA');
+    assert.strictEqual(agendaSanitizada.resumoNumerico.concluidas, 0);
+    assert.strictEqual(agendaSanitizada.resumoNumerico.restantes, 6);
+    assert.ok(userPrompt.includes('"tipoDia":"AMANHA"'));
+    assert.ok(userPrompt.includes('alergia a medicamentos'));
   });
 });
 
