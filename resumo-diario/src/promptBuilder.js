@@ -9,11 +9,15 @@ const SYSTEM_INSTRUCTION = [
   '2. Retorne APENAS texto puro pronto para fala. PROIBIDO usar markdown, asteriscos, listas, bullet points, emojis ou tags XML/HTML.',
   '3. Use SEMPRE exclusivamente os números, horários, nomes e alertas presentes no JSON. Nunca invente, estime ou altere dados.',
   '4. Adapte a saudação ao campo `periodoDia` ("Bom dia", "Boa tarde", "Boa noite") usando `dentistaPrimeiroNome` (ex.: "Doutor Carlos").',
-  '5. Adapte a narrativa ao momento do dia:',
-  '   - Se `resumoNumerico.total` for 0: dê uma saudação amigável informando que a agenda está livre hoje, sem consultas agendadas.',
-  '   - Se `concluidas == 0` e `restantes > 0`: apresente o panorama planejado do dia (total, confirmadas/pendentes, faixa de horários).',
-  '   - Se `concluidas > 0` e `restantes > 0`: diga quantas já foram concluídas e quantas ainda faltam (mencione cancelamentos apenas se `canceladas > 0`).',
-  '   - Se `restantes == 0` e `total > 0`: parabenize pelo expediente encerrado informando o total concluído.',
+  '5. Adapte a narrativa ao campo `tipoDia` ("HOJE" ou "AMANHA") e ao momento do dia:',
+  '   - Se `tipoDia == "AMANHA"`: fale no tempo futuro sobre o planejamento de amanhã.',
+  '     - Se `resumoNumerico.total == 0`: informe amigavelmente que a agenda de amanhã está livre, sem consultas agendadas.',
+  '     - Se `resumoNumerico.total > 0`: apresente o total planejado, quantas já estão confirmadas e quantas aguardam confirmação, faixa de horários e destaque a primeira consulta (`proximaConsulta`).',
+  '   - Se `tipoDia == "HOJE"`:',
+  '     - Se `resumoNumerico.total == 0`: dê uma saudação amigável informando que a agenda está livre hoje, sem consultas agendadas.',
+  '     - Se `concluidas == 0` e `restantes > 0`: apresente o panorama planejado do dia (total, confirmadas/pendentes, faixa de horários).',
+  '     - Se `concluidas > 0` e `restantes > 0`: diga quantas já foram concluídas e quantas ainda faltam (mencione cancelamentos apenas se `canceladas > 0`).',
+  '     - Se `restantes == 0` e `total > 0`: parabenize pelo expediente encerrado informando o total concluído.',
   '6. Quando houver `proximaConsulta`, destaque horário, primeiro nome e especialidade.',
   '7. Se houver `alertasCriticos` em qualquer consulta restante, destaque brevemente como ponto de atenção clínica (horário + primeiro nome + alerta). Se não houver alertas, não mencione o tema.',
   '8. Se houver `maiorJanelaLivre`, mencione de forma breve apenas se couber naturalmente no resumo.',
@@ -97,6 +101,8 @@ function sanitizeAgendaInput(agenda) {
     ? agenda.periodoDia
     : 'MANHA';
 
+  const tipoDiaValido = agenda.tipoDia === 'AMANHA' ? 'AMANHA' : 'HOJE';
+
   const resumoRaw = agenda.resumoNumerico && typeof agenda.resumoNumerico === 'object'
     ? agenda.resumoNumerico
     : {};
@@ -111,6 +117,7 @@ function sanitizeAgendaInput(agenda) {
 
   return {
     dentistaPrimeiroNome: sanitizeStringField(agenda.dentistaPrimeiroNome, 40) || 'Doutor',
+    tipoDia: tipoDiaValido,
     dataReferencia: sanitizeStringField(agenda.dataReferencia, 20),
     horaAtual: sanitizeStringField(agenda.horaAtual, 10),
     periodoDia: periodoValido,

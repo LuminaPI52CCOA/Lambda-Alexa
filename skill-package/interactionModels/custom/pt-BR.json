@@ -61,10 +61,36 @@
             "qual minha agenda de hoje",
             "como está meu dia",
             "como está minha agenda hoje",
+            "como está o restante do meu dia",
+            "o que ainda falta hoje",
             "quais consultas eu tenho hoje",
             "resumo do meu dia",
             "resumo de hoje",
+            "resumo diário",
+            "meu resumo diário",
+            "me dê o resumo do meu dia",
             "minha agenda de hoje"
+          ]
+        },
+        {
+          "name": "ConsultasAmanhaIntent",
+          "slots": [],
+          "samples": [
+            "quantas consultas eu tenho amanhã",
+            "quantas consultas tenho amanhã",
+            "qual a minha agenda de amanhã",
+            "qual minha agenda de amanhã",
+            "como está meu dia amanhã",
+            "como está minha agenda amanhã",
+            "como será meu dia amanhã",
+            "quais consultas eu tenho amanhã",
+            "resumo de amanhã",
+            "resumo do dia de amanhã",
+            "resumo da minha agenda de amanhã",
+            "me dê o resumo de amanhã",
+            "minha agenda de amanhã",
+            "o que eu tenho amanhã",
+            "o que tenho agendado para amanhã"
           ]
         },
         {

@@ -138,6 +138,16 @@ class LuminaApiClient {
   }
 
   /**
+   * Obtém o resumo das consultas de amanhã do dentista vinculado.
+   * Usa o mesmo orçamento de 2500ms para preservar o limite de 8s da Alexa.
+   */
+  async getConsultasAmanha(alexaUserId) {
+    const parsedTimeout = Number(process.env.CONSULTAS_HOJE_TIMEOUT_MS);
+    const timeout = Number.isFinite(parsedTimeout) && parsedTimeout > 0 ? parsedTimeout : 2500;
+    return this.request('GET', '/consultas/amanha', null, alexaUserId, { timeout });
+  }
+
+  /**
    * Obtém os alertas médicos e alergias da anamnese do próximo paciente.
    */
   async getAlertaAnamnese(alexaUserId) {
