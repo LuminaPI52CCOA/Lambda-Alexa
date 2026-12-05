@@ -63,7 +63,7 @@ class LuminaApiClient {
   /**
    * Executa uma requisição HTTP autenticada injetando o cookie de sessão e o X-Alexa-User-Id.
    */
-  async request(method, path, data = null, alexaUserId = null) {
+  async request(method, path, data = null, alexaUserId = null, options = {}) {
     if (!this.isLoggedIn) {
       await this.login();
     }
@@ -74,13 +74,19 @@ class LuminaApiClient {
       headers['X-Alexa-User-Id'] = alexaUserId;
     }
 
+    const requestConfig = {
+      method,
+      url,
+      data,
+      headers
+    };
+
+    if (Number.isFinite(options.timeout) && options.timeout > 0) {
+      requestConfig.timeout = options.timeout;
+    }
+
     try {
-      const response = await this.client({
-        method,
-        url,
-        data,
-        headers
-      });
+      const response = await this.client(requestConfig);
       return response.data;
     } catch (error) {
       // Se a sessão expirou (HTTP 401), refaz login e tenta mais uma vez
@@ -89,12 +95,7 @@ class LuminaApiClient {
         this.isLoggedIn = false;
         await this.login();
 
-        const retryResponse = await this.client({
-          method,
-          url,
-          data,
-          headers
-        });
+        const retryResponse = await this.client(requestConfig);
         return retryResponse.data;
       }
 
@@ -128,9 +129,12 @@ class LuminaApiClient {
 
   /**
    * Obtém o resumo das consultas do dia do dentista vinculado.
+   * Usa teto de 2500ms para preservar orçamento de latência da Lambda Resumo Diário dentro dos 8s da Alexa.
    */
   async getConsultasHoje(alexaUserId) {
-    return this.request('GET', '/consultas/hoje', null, alexaUserId);
+    const parsedTimeout = Number(process.env.CONSULTAS_HOJE_TIMEOUT_MS);
+    const timeout = Number.isFinite(parsedTimeout) && parsedTimeout > 0 ? parsedTimeout : 2500;
+    return this.request('GET', '/consultas/hoje', null, alexaUserId, { timeout });
   }
 
   /**

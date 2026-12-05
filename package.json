@@ -6,7 +6,9 @@
   "scripts": {
     "test": "node --test",
     "start": "node src/index.js",
-    "build:zip": "mkdir -p dist && zip -rq dist/lambda.zip src node_modules package.json"
+    "build:zip": "mkdir -p dist && zip -rq dist/lambda.zip src node_modules package.json",
+    "build:resumo:zip": "mkdir -p dist && (cd resumo-diario/src && zip -rq ../../dist/resumo_diario.zip .)",
+    "build:all": "npm run build:zip && npm run build:resumo:zip"
   },
   "keywords": [
     "alexa",
@@ -23,5 +25,8 @@
     "axios": "^1.7.9",
     "axios-cookiejar-support": "^5.0.5",
     "tough-cookie": "^4.1.4"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-lambda": "^3.1185.0"
   }
 }
