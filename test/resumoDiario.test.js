@@ -212,7 +212,7 @@ describe('Lambda Resumo Diário - voiceSanitizer', () => {
 });
 
 describe('Lambda Resumo Diário - geminiClient', () => {
-  test('Deve enviar thinkingBudget: 0 e retornar sucesso no modelo primário', async () => {
+  test('Deve enviar thinkingLevel: MINIMAL para gemini-3.5-flash-lite e retornar sucesso no modelo primário', async () => {
     const calls = [];
     const mockFetch = async (url, options) => {
       calls.push({ url, options });
@@ -234,27 +234,53 @@ describe('Lambda Resumo Diário - geminiClient', () => {
     const result = await generateSummary({
       systemInstruction: 'sys',
       userPrompt: 'usr',
-      config: { apiKey: 'test-key-123', models: ['gemini-2.5-flash', 'gemini-2.5-flash-lite'] },
+      config: { apiKey: 'test-key-123', models: ['gemini-3.5-flash-lite', 'gemini-3.5-flash'] },
       fetchImpl: mockFetch
     });
 
     assert.strictEqual(result.ok, true);
-    assert.strictEqual(result.modeloUtilizado, 'gemini-2.5-flash');
+    assert.strictEqual(result.modeloUtilizado, 'gemini-3.5-flash-lite');
     assert.strictEqual(result.text, 'Bom dia, Doutor Carlos! Você tem 3 consultas hoje.');
     assert.strictEqual(calls.length, 1);
-    assert.ok(calls[0].url.includes('gemini-2.5-flash:generateContent'));
+    assert.ok(calls[0].url.includes('gemini-3.5-flash-lite:generateContent'));
     assert.strictEqual(calls[0].options.headers['x-goog-api-key'], 'test-key-123');
 
     const sentBody = JSON.parse(calls[0].options.body);
-    assert.strictEqual(sentBody.generationConfig.thinkingConfig.thinkingBudget, 0);
+    assert.strictEqual(sentBody.generationConfig.thinkingConfig.thinkingLevel, 'MINIMAL');
+    assert.strictEqual(sentBody.generationConfig.thinkingConfig.thinkingBudget, undefined);
     assert.strictEqual(sentBody.generationConfig.maxOutputTokens, 220);
   });
 
-  test('Deve fazer fallback automático de gemini-2.5-flash (503) para gemini-2.5-flash-lite', async () => {
+  test('Deve enviar thinkingBudget: 0 quando configurado explicitamente para modelo gemini-2.5', async () => {
+    const calls = [];
+    const mockFetch = async (url, options) => {
+      calls.push({ url, options });
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: 'Bom dia, Doutor Carlos! Agenda confirmada.' }] } }]
+        })
+      };
+    };
+
+    const result = await generateSummary({
+      systemInstruction: 'sys',
+      userPrompt: 'usr',
+      config: { apiKey: 'test-key-123', models: ['gemini-2.5-flash'] },
+      fetchImpl: mockFetch
+    });
+
+    assert.strictEqual(result.ok, true);
+    const sentBody = JSON.parse(calls[0].options.body);
+    assert.strictEqual(sentBody.generationConfig.thinkingConfig.thinkingBudget, 0);
+  });
+
+  test('Deve fazer fallback automático de gemini-3.5-flash-lite (503) para gemini-3.5-flash', async () => {
     const calledModels = [];
     const mockFetch = async (url) => {
       calledModels.push(url);
-      if (url.includes('gemini-2.5-flash:')) {
+      if (url.includes('gemini-3.5-flash-lite:')) {
         return { ok: false, status: 503 };
       }
       return {
@@ -269,12 +295,12 @@ describe('Lambda Resumo Diário - geminiClient', () => {
     const result = await generateSummary({
       systemInstruction: 'sys',
       userPrompt: 'usr',
-      config: { apiKey: 'test-key-123', models: ['gemini-2.5-flash', 'gemini-2.5-flash-lite'] },
+      config: { apiKey: 'test-key-123', models: ['gemini-3.5-flash-lite', 'gemini-3.5-flash'] },
       fetchImpl: mockFetch
     });
 
     assert.strictEqual(result.ok, true);
-    assert.strictEqual(result.modeloUtilizado, 'gemini-2.5-flash-lite');
+    assert.strictEqual(result.modeloUtilizado, 'gemini-3.5-flash');
     assert.strictEqual(calledModels.length, 2);
   });
 
@@ -301,14 +327,14 @@ describe('Lambda Resumo Diário - geminiClient', () => {
       userPrompt: 'usr',
       config: {
         apiKey: 'test-key-123',
-        models: ['gemini-2.5-flash', 'gemini-2.5-flash-lite'],
+        models: ['gemini-3.5-flash-lite', 'gemini-3.5-flash'],
         totalBudgetMs: 3900
       },
       fetchImpl: mockFetch
     });
 
     assert.strictEqual(result.ok, true);
-    assert.strictEqual(result.modeloUtilizado, 'gemini-2.5-flash-lite');
+    assert.strictEqual(result.modeloUtilizado, 'gemini-3.5-flash');
     assert.strictEqual(attempt, 2);
   });
 
@@ -318,7 +344,7 @@ describe('Lambda Resumo Diário - geminiClient', () => {
     const result = await generateSummary({
       systemInstruction: 'sys',
       userPrompt: 'usr',
-      config: { apiKey: 'test-key-123', models: ['gemini-2.5-flash', 'gemini-2.5-flash-lite'] },
+      config: { apiKey: 'test-key-123', models: ['gemini-3.5-flash-lite', 'gemini-3.5-flash'] },
       fetchImpl: mockFetch
     });
 
