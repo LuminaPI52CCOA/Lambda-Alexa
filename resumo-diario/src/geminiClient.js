@@ -1,6 +1,6 @@
 'use strict';
 
-const DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+const DEFAULT_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 const DEFAULT_PER_MODEL_TIMEOUT_MS = 3000;
 const DEFAULT_TOTAL_BUDGET_MS = 3900;
 const MIN_FALLBACK_BUDGET_MS = 1200;
@@ -20,6 +20,18 @@ function parseModels(modelsEnv) {
 function parsePositiveMs(value, fallback) {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : fallback;
+}
+
+/**
+ * Seleciona a configuração de thinking compatível com a geração do modelo:
+ * - Gemini 2.x (ex.: gemini-2.5-flash): usa `thinkingBudget: 0`.
+ * - Gemini 3+ (ex.: gemini-3.5-flash-lite, gemini-3.5-flash): usa `thinkingLevel: "MINIMAL"`.
+ */
+function buildThinkingConfig(model) {
+  if (typeof model === 'string' && /^gemini-2\./i.test(model.trim())) {
+    return { thinkingBudget: 0 };
+  }
+  return { thinkingLevel: 'MINIMAL' };
 }
 
 function extractTextFromGeminiResponse(payload) {
@@ -42,8 +54,8 @@ function extractTextFromGeminiResponse(payload) {
 }
 
 /**
- * Chama a Google Gemini REST API com suporte a thinkingBudget: 0, timeout por tentativa
- * e fallback automático para o modelo secundário dentro do orçamento total de latência.
+ * Chama a Google Gemini REST API com suporte adaptativo a thinkingConfig (Gemini 3+ e 2.5),
+ * timeout por tentativa e fallback automático para o modelo secundário dentro do orçamento total.
  */
 async function generateSummary({ systemInstruction, userPrompt, config = {}, fetchImpl = globalThis.fetch }) {
   const startedAt = Date.now();
@@ -86,25 +98,6 @@ async function generateSummary({ systemInstruction, userPrompt, config = {}, fet
     MIN_FALLBACK_BUDGET_MS
   );
 
-  const requestBody = JSON.stringify({
-    system_instruction: {
-      parts: [{ text: systemInstruction }]
-    },
-    contents: [
-      {
-        role: 'user',
-        parts: [{ text: userPrompt }]
-      }
-    ],
-    generationConfig: {
-      temperature: 0.4,
-      maxOutputTokens: 220,
-      thinkingConfig: {
-        thinkingBudget: 0
-      }
-    }
-  });
-
   let lastReason = 'GEMINI_TIMEOUT_OR_UNAVAILABLE';
 
   for (let i = 0; i < models.length; i++) {
@@ -119,6 +112,23 @@ async function generateSummary({ systemInstruction, userPrompt, config = {}, fet
 
     const attemptTimeoutMs = Math.min(perModelTimeoutMs, Math.max(remainingBudget, 1));
     const url = `${GEMINI_API_BASE_URL}/${encodeURIComponent(model)}:generateContent`;
+
+    const requestBody = JSON.stringify({
+      system_instruction: {
+        parts: [{ text: systemInstruction }]
+      },
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: userPrompt }]
+        }
+      ],
+      generationConfig: {
+        temperature: 0.4,
+        maxOutputTokens: 220,
+        thinkingConfig: buildThinkingConfig(model)
+      }
+    });
 
     try {
       const response = await fetchImpl(url, {
@@ -169,6 +179,7 @@ async function generateSummary({ systemInstruction, userPrompt, config = {}, fet
 module.exports = {
   generateSummary,
   parseModels,
+  buildThinkingConfig,
   extractTextFromGeminiResponse,
   DEFAULT_MODELS,
   DEFAULT_PER_MODEL_TIMEOUT_MS,
