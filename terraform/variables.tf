@@ -51,7 +51,7 @@ variable "gemini_api_key" {
 variable "gemini_models" {
   description = "Lista separada por vírgula de modelos Gemini em ordem de prioridade"
   type        = string
-  default     = "gemini-2.5-flash,gemini-2.5-flash-lite"
+  default     = "gemini-3.5-flash-lite,gemini-3.5-flash"
 }
 
 variable "gemini_timeout_ms" {
